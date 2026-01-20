@@ -1,0 +1,5 @@
+gr\meallab\api\model\MealResponse.class
+gr\meallab\api\model\Meal.class
+gr\meallab\api\model\MealSummary.class
+gr\meallab\api\client\MealDBClient.class
+gr\meallab\api\Main.class
