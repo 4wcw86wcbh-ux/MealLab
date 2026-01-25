@@ -3,6 +3,7 @@ package org.meallab.app;
 import java.util.List;
 
 import gr.meallab.api.client.MealDBClient;
+import gr.meallab.api.model.Meal;
 import gr.meallab.api.model.MealSummary;
 import javafx.geometry.Insets;
 import javafx.scene.control.Alert;
@@ -14,12 +15,6 @@ import javafx.scene.layout.VBox;
 
 /**
  * SearchView
- *
- * Προσφέρει αναζήτηση συνταγών.
- * - Αν γραφτεί όνομα που ταιριάζει σε 1 συνταγή → ανοίγει άμεσα η πλήρης συνταγή
- * - Αν γραφτεί όνομα που ταιριάζει σε ΠΟΛΛΕΣ → θεωρείται υλικό → εμφανίζει λίστα
- * - Αν γραφτεί καθαρά υλικό → εμφανίζει λίστα συνταγών
- * - Αν το input είναι άδειο → εμφανίζει μήνυμα
  */
 public class SearchView extends VBox {
 
@@ -27,6 +22,7 @@ public class SearchView extends VBox {
 
     private TextField searchField;
     private Button searchButton;
+    private Button randomButton;
     private ListView<MealSummary> resultsList;
 
     private MealDBClient api = new MealDBClient();
@@ -47,12 +43,15 @@ public class SearchView extends VBox {
         searchButton = new Button("Search");
         searchButton.setId("searchButton");
 
-        HBox searchBar = new HBox(10, searchField, searchButton);
+        randomButton = new Button("🎲 Random Meal");
+        randomButton.setId("randomButton");
+
+        HBox searchBar = new HBox(10, searchField, searchButton, randomButton);
 
         resultsList = new ListView<>();
         resultsList.setId("resultsList");
 
-        // Διπλό κλικ από λίστα → εμφάνιση λεπτομερειών
+        // Διπλό κλικ → άνοιγμα συνταγής
         resultsList.setOnMouseClicked(event -> {
             if (event.getClickCount() == 2) {
                 MealSummary selected = resultsList.getSelectionModel().getSelectedItem();
@@ -64,67 +63,65 @@ public class SearchView extends VBox {
 
         getChildren().addAll(searchBar, resultsList);
 
-        // αναζήτηση
         searchButton.setOnAction(e -> performSearch());
+        randomButton.setOnAction(e -> showRandomMeal());
     }
 
-    /**
-     * Αναζήτηση συνταγών με βάση το input.
-     * - Αν είναι όνομα (1 αποτέλεσμα) → άμεση εμφάνιση συνταγής
-     * - Αν είναι όνομα με ΠΟΛΛΑ αποτελέσματα → πάει σε αναζήτηση υλικού
-     * - Αν είναι υλικό → εμφάνιση λίστας
-     */
     private void performSearch() {
 
         resultsList.getItems().clear();
         String query = searchField.getText().trim();
 
-        // 1) Κενό input
         if (query.isBlank()) {
             showAlert("Empty input", "Please enter a meal name or an ingredient.");
             return;
         }
 
         try {
-            // 2) Αναζήτηση ως ΟΝΟΜΑ ΣΥΝΤΑΓΗΣ
             List<MealSummary> byName = api.searchByName(query);
 
             if (byName != null && !byName.isEmpty()) {
-
-                // ➤ Αν υπάρχει ΑΚΡΙΒΩΣ 1 συνταγή → είναι όνομα → άνοιξέ την άμεσα
                 if (byName.size() == 1) {
-                    MealSummary summary = byName.get(0);
-                    new RecipeDetailsView(summary);
+                    new RecipeDetailsView(byName.get(0));
                     return;
                 }
-
-                // ➤ Αν υπάρχουν ΠΟΛΛΕΣ συνταγές → πιθανότατα είναι υλικό (π.χ. "chicken")
-                // Άρα πάμε παρακάτω να ψάξουμε ως ΥΛΙΚΟ
             }
 
-            // 3) Αναζήτηση ως ΥΛΙΚΟ
             List<MealSummary> byIngredient = api.searchByIngredient(query);
 
             if (byIngredient == null || byIngredient.isEmpty()) {
-                showAlert("No results", "No meals found using name or ingredient: " + query);
+                showAlert("No results", "No meals found for: " + query);
                 return;
             }
 
-            // Εμφάνιση λίστας συνταγών (υλικό)
             resultsList.getItems().addAll(byIngredient);
 
         } catch (Exception ex) {
             ex.printStackTrace();
-            showAlert("Error", "An error occurred while searching.\nDetails: " + ex.getMessage());
+            showAlert("Error", "Search failed.\n" + ex.getMessage());
         }
     }
 
-    /**
-     * Εμφάνιση μηνύματος.
-     */
+    private void showRandomMeal() {
+        try {
+            Meal meal = api.getRandomMeal();
+
+            if (meal == null) {
+                showAlert("No result", "Could not fetch random meal.");
+                return;
+            }
+
+            new RecipeDetailsView(meal);
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            showAlert("Error", "Failed to load random meal.\n" + e.getMessage());
+        }
+    }
+
     private void showAlert(String title, String message) {
         if (testMode) {
-            System.out.println("[TEST MODE ALERT] " + title + ": " + message);
+            System.out.println("[TEST MODE] " + title + ": " + message);
             return;
         }
 

@@ -1,0 +1,15 @@
+# Maven
+**/target/
+**/bin/
+
+# Eclipse
+.classpath
+.project
+.settings/
+
+# IDEs
+.idea/
+.vscode/
+
+# Logs
+*.log
